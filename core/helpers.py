@@ -18,13 +18,14 @@ def generate_invoice_number():
     """Generates the next invoice number for today in SC-YYYYMMDD-NNN format."""
     date_part = datetime.now(WAT).strftime("%Y%m%d")
 
-    with get_connection() as connection:
-        with connection.cursor() as cursor:
-            cursor.execute(
-                "SELECT COUNT(*) AS count FROM dropoff_records WHERE invoice_number LIKE %s",
-                (f"SC-{date_part}-%",)
-            )
-            count_today = cursor.fetchone()["count"]
+    with get_connection() as conn:
+        cursor = conn.cursor()
+        cursor.execute(
+            "SELECT COUNT(*) AS count FROM dropoff_records "
+            "WHERE invoice_number LIKE ?",
+            (f"SC-{date_part}-%",)
+        )
+        count_today = cursor.fetchone()["count"]
 
     next_seq = count_today + 1
     return f"SC-{date_part}-{next_seq:03d}"
@@ -35,14 +36,14 @@ def generate_payment_receipt_number():
     PAY-YYYYMMDD-NNN format."""
     date_part = datetime.now(WAT).strftime("%Y%m%d")
 
-    with get_connection() as connection:
-        with connection.cursor() as cursor:
-            cursor.execute(
-                "SELECT COUNT(*) AS count FROM payments "
-                "WHERE payment_receipt_number LIKE %s",
-                (f"PAY-{date_part}-%",)
-            )
-            count_today = cursor.fetchone()["count"]
+    with get_connection() as conn:
+        cursor = conn.cursor()
+        cursor.execute(
+            "SELECT COUNT(*) AS count FROM payments "
+            "WHERE payment_receipt_number LIKE ?",
+            (f"PAY-{date_part}-%",)
+        )
+        count_today = cursor.fetchone()["count"]
 
     next_seq = count_today + 1
     return f"PAY-{date_part}-{next_seq:03d}"
@@ -53,14 +54,14 @@ def generate_expense_id():
     format."""
     date_part = datetime.now(WAT).strftime("%Y%m%d")
 
-    with get_connection() as connection:
-        with connection.cursor() as cursor:
-            cursor.execute(
-                "SELECT COUNT(*) AS count FROM expenses "
-                "WHERE expense_id LIKE %s",
-                (f"EXP-{date_part}-%",)
-            )
-            count_today = cursor.fetchone()["count"]
+    with get_connection() as conn:
+        cursor = conn.cursor()
+        cursor.execute(
+            "SELECT COUNT(*) AS count FROM expenses "
+            "WHERE expense_id LIKE ?",
+            (f"EXP-{date_part}-%",)
+        )
+        count_today = cursor.fetchone()["count"]
 
     next_seq = count_today + 1
     return f"EXP-{date_part}-{next_seq:03d}"
