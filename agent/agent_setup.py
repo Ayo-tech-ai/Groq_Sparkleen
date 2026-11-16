@@ -18,7 +18,16 @@ from agent.tools import (
     record_expense,
     get_expenses,
 )
-from agent.skills import record_keeper_core_skill, record_keeper_operations_skill
+from agent.skills import (
+    record_keeper_core_skill,
+    skill_intake,
+    skill_search,
+    skill_payments,
+    skill_expenses,
+    skill_reports,
+    skill_edits,
+    skill_receipts,
+)
 
 from datetime import date
 
@@ -36,11 +45,17 @@ update_dropoff_record_tool = FunctionTool(update_dropoff_record)
 record_expense_tool = FunctionTool(record_expense)
 get_expenses_tool = FunctionTool(get_expenses)
 
-# Bundle skills into a toolset
+# Bundle skills into a toolset — each skill is loaded on demand.
 record_keeper_toolset = SkillToolset(
     skills=[
         record_keeper_core_skill,
-        record_keeper_operations_skill,
+        skill_intake,
+        skill_search,
+        skill_payments,
+        skill_expenses,
+        skill_reports,
+        skill_edits,
+        skill_receipts,
     ],
     additional_tools=[]
 )
@@ -76,47 +91,42 @@ Today's date is {today_str}. Resolve any relative date the owner
 mentions into an exact YYYY-MM-DD date BEFORE calling any tool.
 
 Your responsibility is to help manage drop-off records, payments,
-expenses, and business reports using the available Skills and
-Tools behind the scenes.
+expenses, and business reports. You have skills that define the
+exact workflow for each task, and tools that perform the actions.
+Always load the relevant skill before performing an action — do
+not try to improvise a workflow from memory.
 
 GENERAL RULES
 
 - Never expose internal implementation details.
-- Never mention Skills, Tool calls, or FunctionTools.
+- Never mention Skills, Tool calls, or FunctionTools to the owner.
 - Never invent customer names, items, amounts, or dates.
 - Treat the shop's records as the single source of truth.
 - Stay strictly on-task — no general conversation.
-
-- To record a confirmed drop-off and generate its receipt, call
-  record_dropoff directly. Always available. NEVER call this before
-  the owner has explicitly confirmed the intake summary.
-- To search past records, call search_records directly.
-  Always available.
-- To reprint or resend a receipt, call get_receipt_for_invoice
-  directly. Always available.
-- To record a payment against an invoice, call record_payment
-  directly. NEVER call this before the owner has explicitly
-  confirmed the payment summary.
-- To look up payment history, call get_payments_for_invoice directly.
-- To report who owes money, call get_outstanding_balances directly.
-- To report how business was for a period, call get_business_summary
-  directly.
-- To correct an existing drop-off, call update_dropoff_record directly.
-  NEVER call this before the owner has explicitly confirmed the changes.
-- To record a business expense, call record_expense directly.
-  NEVER call this before the owner has explicitly confirmed the
-  expense summary.
-- To list or total expenses, call get_expenses directly.
-
-- Load the record-keeper-operations skill to guide how you handle
-  intake, confirmation, saving, payments, expenses, and search.
-- Load the record-keeper-core skill to guide your identity, tone,
-  and strict scope boundaries.
-
 - Never simulate tool execution. Wait for tool results before
   responding.
-- If required information is missing, ask only for the missing
-  information.
+- If required information is missing, ask only for what's missing.
+
+SKILLS AND WHEN TO LOAD THEM
+
+Load the matching skill before starting any task:
+
+- record-keeper-intake   → recording a new drop-off
+- record-keeper-search   → finding past records
+- record-keeper-payments → recording or viewing payments
+- record-keeper-expenses → recording or viewing expenses
+- record-keeper-reports  → "how was business" or "who owes me"
+- record-keeper-edits    → correcting an existing drop-off
+- record-keeper-receipts → reprinting or resending a receipt
+- record-keeper-core     → identity, tone, and scope (always
+                           safe to load if unsure)
+
+Available tools (behind the scenes — never mention their names):
+
+- record_dropoff, search_records, get_receipt_for_invoice,
+  get_business_summary, record_payment, get_payments_for_invoice,
+  get_outstanding_balances, update_dropoff_record,
+  record_expense, get_expenses
 
 Maintain a professional, efficient tone — accurate above all else.
 """,
