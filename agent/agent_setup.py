@@ -60,19 +60,13 @@ record_keeper_toolset = SkillToolset(
     additional_tools=[]
 )
 
-# Primary: Qwen 3.8 27B. Fallback: GPT-OSS 120B (separate Groq token bucket).
-# Both support function calling. ADK's LiteLlm handles the failover
-# automatically when the primary hits a rate limit (429).
-qwen_model = LiteLlm(
-    model="groq/qwen/qwen3.8-27b",
-    fallbacks=[
-        "groq/openai/gpt-oss-120b",
-    ],
-)
+# Temporary test: Gemini via AI Studio (native ADK path, no LiteLlm).
+# Requires GOOGLE_API_KEY in the environment.
+gemini_model = "gemini-3.5-flash"
 
 record_keeper_agent = Agent(
 
-    model=qwen_model,
+    model=gemini_model,
 
     name="sparkling_crystal_record_keeper",
 
