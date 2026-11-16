@@ -6,7 +6,6 @@ from datetime import date
 
 from core.database import init_db
 from core.service import record_service
-from core.key_rotation import GoogleKeyRotator, KeyRotationExhausted
 from agent.agent_setup import create_runner
 
 # ---------------- SETUP ----------------
@@ -211,36 +210,21 @@ st.markdown(
 )
 
 # Load secrets from Streamlit secrets.toml / Cloud Secrets into os.environ
-# BEFORE core modules read them (core.database reads SUPABASE_DB_URL at import).
-# Load keys first; a missing optional key shouldn't stop the app.
-for key in ("GOOGLE_API_KEY", "GOOGLE_API_KEY_1", "GOOGLE_API_KEY_2", "SUPABASE_DB_URL"):
-    if key not in os.environ:
-        try:
-            os.environ[key] = st.secrets[key]
-        except Exception:
-            pass  # Validated explicitly below
-
-# Validate required keys
-if not (os.environ.get("GOOGLE_API_KEY_1")
-        or os.environ.get("GOOGLE_API_KEY_2")
-        or os.environ.get("GOOGLE_API_KEY")):
-    st.error(
-        "No Google API key found. Add GOOGLE_API_KEY_1 and/or "
-        "GOOGLE_API_KEY_2 to Streamlit secrets."
-    )
-    st.stop()
-
-if not os.environ.get("SUPABASE_DB_URL"):
-    st.error(
-        "SUPABASE_DB_URL not found. Add it to .streamlit/secrets.toml "
-        "locally, or to your Streamlit Cloud app's Secrets settings."
-    )
-    st.stop()
+# BEFORE the agent reads them (LiteLlm reads GROQ_API_KEY).
+if "GROQ_API_KEY" not in os.environ:
+    try:
+        os.environ["GROQ_API_KEY"] = st.secrets["GROQ_API_KEY"]
+    except Exception:
+        st.error(
+            "GROQ_API_KEY not found. Add it to .streamlit/secrets.toml "
+            "locally, or to your Streamlit Cloud app's Secrets settings."
+        )
+        st.stop()
 
 init_db()
 
-# Fixed session ID: one persistent web session shared across page loads,
-# stored in Supabase (get-or-create, so refresh doesn't accumulate sessions).
+# Fixed session ID: one persistent web session shared across page loads.
+# Sessions live in memory (InMemorySessionService) — reset on app restart.
 WEB_USER_ID = "owner"
 WEB_SESSION_ID = "web_owner"
 
@@ -261,17 +245,8 @@ async def _get_or_create_web_session(session_service):
 
 
 if "runner" not in st.session_state:
-    # Build the key rotator FIRST, so its active key is written to
-    # os.environ["GOOGLE_API_KEY"] before the agent is used.
-    if "key_rotator" not in st.session_state:
-        st.session_state.key_rotator = GoogleKeyRotator(
-            os.environ.get("GOOGLE_API_KEY_1"),
-            os.environ.get("GOOGLE_API_KEY_2"),
-        )
-
     runner, session_service = create_runner()
     st.session_state.runner = runner
-    # DatabaseSessionService exposes async APIs — run via asyncio.run
     st.session_state.session = asyncio.run(_get_or_create_web_session(session_service))
     st.session_state.chat_history = []
 
@@ -370,16 +345,13 @@ if user_input:
         st.markdown(user_input)
 
     async def get_response():
-        async def _do_call():
-            return await st.session_state.runner.run_debug(
-                user_input,
-                user_id=WEB_USER_ID,
-                session_id=WEB_SESSION_ID,
-                quiet=True,
-                verbose=False,
-            )
-
-        events = await st.session_state.key_rotator.call_with_failover(_do_call)
+        events = await st.session_state.runner.run_debug(
+            user_input,
+            user_id=WEB_USER_ID,
+            session_id=WEB_SESSION_ID,
+            quiet=True,
+            verbose=False,
+        )
         final_event = events[-1]
 
         receipt_path = None
@@ -401,15 +373,9 @@ if user_input:
         with st.spinner("Thinking..."):
             try:
                 response_text, receipt_path = asyncio.run(get_response())
-            except KeyRotationExhausted:
-                response_text = (
-                    "⚠️ Both Google API keys have hit their daily free-tier limit. "
-                    "This resets at midnight Pacific Time — try again after that."
-                )
-                receipt_path = None
             except Exception as e:
                 error_str = str(e).lower()
-                if "resourceexhausted" in error_str or "quota" in error_str or "rate" in error_str:
+                if "rate" in error_str or "quota" in error_str or "429" in error_str:
                     response_text = (
                         "I'm a bit busy right now (API limit reached). "
                         "Please wait a moment and try again."
