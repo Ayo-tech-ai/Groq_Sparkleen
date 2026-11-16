@@ -2,9 +2,5 @@ streamlit==1.59.2
 google-adk[extensions]
 litellm==1.83.7
 python-dotenv>=1.0
-python-telegram-bot==21.10
-flask==3.0.3
 pandas==2.3.3
 fpdf2
-psycopg[binary]==3.2.3
-sqlalchemy>=2.0
