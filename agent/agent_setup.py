@@ -45,9 +45,15 @@ record_keeper_toolset = SkillToolset(
     additional_tools=[]
 )
 
-# Qwen 3.8 27B via Groq, through ADK's LiteLlm adapter.
-# Requires GROQ_API_KEY in the environment.
-qwen_model = LiteLlm(model="groq/qwen/qwen3.8-27b")
+# Primary: Qwen 3.8 27B. Fallback: GPT-OSS 120B (separate Groq token bucket).
+# Both support function calling. ADK's LiteLlm handles the failover
+# automatically when the primary hits a rate limit (429).
+qwen_model = LiteLlm(
+    model="groq/qwen/qwen3.8-27b",
+    fallbacks=[
+        "groq/openai/gpt-oss-120b",
+    ],
+)
 
 record_keeper_agent = Agent(
 
