@@ -210,13 +210,12 @@ st.markdown(
 )
 
 # Load secrets from Streamlit secrets.toml / Cloud Secrets into os.environ
-# BEFORE the agent reads them (LiteLlm reads GROQ_API_KEY).
-if "GROQ_API_KEY" not in os.environ:
+if "GOOGLE_API_KEY" not in os.environ:
     try:
-        os.environ["GROQ_API_KEY"] = st.secrets["GROQ_API_KEY"]
+        os.environ["GOOGLE_API_KEY"] = st.secrets["GOOGLE_API_KEY"]
     except Exception:
         st.error(
-            "GROQ_API_KEY not found. Add it to .streamlit/secrets.toml "
+            "GOOGLE_API_KEY not found. Add it to .streamlit/secrets.toml "
             "locally, or to your Streamlit Cloud app's Secrets settings."
         )
         st.stop()
