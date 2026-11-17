@@ -62,7 +62,7 @@ record_keeper_toolset = SkillToolset(
 
 # Temporary test: Gemini via AI Studio (native ADK path, no LiteLlm).
 # Requires GOOGLE_API_KEY in the environment.
-gemini_model = "gemini-3.5-flash"
+gemini_model = "gemini-3.5-flash-lite"
 
 record_keeper_agent = Agent(
 
