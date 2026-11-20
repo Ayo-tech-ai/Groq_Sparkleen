@@ -60,13 +60,16 @@ record_keeper_toolset = SkillToolset(
     additional_tools=[]
 )
 
-# Temporary test: Gemini via AI Studio (native ADK path, no LiteLlm).
-# Requires GOOGLE_API_KEY in the environment.
-gemini_model = "gemini-3.5-flash-lite"
+# OpenRouter via LiteLlm. The `openrouter/free` meta-router
+# auto-picks a free model that supports tool calling.
+# Requires OPENROUTER_API_KEY in the environment.
+openrouter_model = LiteLlm(
+    model="openrouter/free",
+)
 
 record_keeper_agent = Agent(
 
-    model=gemini_model,
+    model=openrouter_model,
 
     name="sparkling_crystal_record_keeper",
 
