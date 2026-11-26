@@ -60,16 +60,16 @@ record_keeper_toolset = SkillToolset(
     additional_tools=[]
 )
 
-# OpenRouter via LiteLlm. The `openrouter/free` meta-router
-# auto-picks a free model that supports tool calling.
-# Requires OPENROUTER_API_KEY in the environment.
-openrouter_model = LiteLlm(
-    model="openrouter/free",
+# GPT-OSS 20B through Groq
+# Requires GROQ_API_KEY in the environment.
+
+groq_model = LiteLlm(
+    model="groq/openai/gpt-oss-20b",
 )
 
 record_keeper_agent = Agent(
 
-    model=openrouter_model,
+    model=groq_model,
 
     name="sparkling_crystal_record_keeper",
 
