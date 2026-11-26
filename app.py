@@ -1,3 +1,4 @@
+
 import streamlit as st
 import pandas as pd
 import asyncio
@@ -246,7 +247,9 @@ async def _get_or_create_web_session(session_service):
 if "runner" not in st.session_state:
     runner, session_service = create_runner()
     st.session_state.runner = runner
-    st.session_state.session = asyncio.run(_get_or_create_web_session(session_service))
+    st.session_state.session = asyncio.run(
+        _get_or_create_web_session(session_service)
+    )
     st.session_state.chat_history = []
 
 # ---------------- SIDEBAR ----------------
@@ -286,11 +289,14 @@ with st.sidebar:
             for r in all_records:
                 flat = {k: v for k, v in r.items() if k != "items"}
                 flat["items_summary"] = "; ".join(
-                    f"{i['qty']}x {i['name']} (₦{i['amount']:,.0f})" for i in r["items"]
+                    f"{i['qty']}x {i['name']} (₦{i['amount']:,.0f})"
+                    for i in r["items"]
                 )
                 flat_records.append(flat)
+
             df = pd.DataFrame(flat_records)
             csv = df.to_csv(index=False).encode("utf-8")
+
             st.download_button(
                 "⬇️ Download CSV",
                 csv,
@@ -317,7 +323,7 @@ st.markdown(
     """
     <div class="hero-banner">
         <h1>🧺 Sparkleen Krystal Record Keeper</h1>
-        <p>Log drop-offs, search past orders, and ask questions — all in one place.</p>
+        <p>Log drop-offs, search records, and ask questions — all in one place.</p>
     </div>
     """,
     unsafe_allow_html=True,
@@ -326,6 +332,7 @@ st.markdown(
 for i, msg in enumerate(st.session_state.chat_history):
     with st.chat_message(msg["role"]):
         st.markdown(msg["content"])
+
         if msg.get("receipt_path"):
             with open(msg["receipt_path"], "rb") as f:
                 st.download_button(
@@ -336,10 +343,15 @@ for i, msg in enumerate(st.session_state.chat_history):
                     key=f"chat_receipt_{i}",
                 )
 
-user_input = st.chat_input("Describe a drop-off, search records, or ask a question...")
+user_input = st.chat_input(
+    "Describe a drop-off, search records, or ask a question..."
+)
 
 if user_input:
-    st.session_state.chat_history.append({"role": "user", "content": user_input})
+    st.session_state.chat_history.append(
+        {"role": "user", "content": user_input}
+    )
+
     with st.chat_message("user"):
         st.markdown(user_input)
 
@@ -351,18 +363,43 @@ if user_input:
             quiet=True,
             verbose=False,
         )
-        final_event = events[-1]
+
+        # Find the latest final response event.
+        final_event = next(
+            (
+                event for event in reversed(events)
+                if event.is_final_response() and event.content
+            ),
+            None,
+        )
 
         receipt_path = None
+
+        # Preserve receipt detection from tool responses.
         for event in events:
             if event.get_function_responses():
                 for fr in event.get_function_responses():
                     response_data = fr.response
-                    if isinstance(response_data, dict) and response_data.get("receipt_file"):
+
+                    if (
+                        isinstance(response_data, dict)
+                        and response_data.get("receipt_file")
+                    ):
                         receipt_path = response_data["receipt_file"]
 
-        if final_event.content and final_event.content.parts:
-            text = " ".join(part.text for part in final_event.content.parts if part.text)
+        # Extract only text parts not marked as internal thoughts.
+        if final_event and final_event.content and final_event.content.parts:
+            visible_parts = [
+                part.text.strip()
+                for part in final_event.content.parts
+                if getattr(part, "text", None)
+                and not getattr(part, "thought", False)
+            ]
+
+            text = "\n".join(visible_parts).strip()
+
+            if not text:
+                text = "No response was generated."
         else:
             text = "No response was generated."
 
@@ -372,9 +409,15 @@ if user_input:
         with st.spinner("Thinking..."):
             try:
                 response_text, receipt_path = asyncio.run(get_response())
+
             except Exception as e:
                 error_str = str(e).lower()
-                if "rate" in error_str or "quota" in error_str or "429" in error_str:
+
+                if (
+                    "rate" in error_str
+                    or "quota" in error_str
+                    or "429" in error_str
+                ):
                     response_text = (
                         "I'm a bit busy right now (API limit reached). "
                         "Please wait a moment and try again."
@@ -383,10 +426,12 @@ if user_input:
                     response_text = (
                         "Something went wrong on my end. Please try that again."
                     )
+
                 receipt_path = None
 
             st.markdown(response_text)
-            if receipt_path:
+
+            if receipt_path and os.path.exists(receipt_path):
                 with open(receipt_path, "rb") as f:
                     st.download_button(
                         "📄 Download Receipt",
@@ -396,8 +441,11 @@ if user_input:
                         key="latest_receipt",
                     )
 
-    st.session_state.chat_history.append({
-        "role": "assistant",
-        "content": response_text,
-        "receipt_path": receipt_path,
-    })
+    st.session_state.chat_history.append(
+        {
+            "role": "assistant",
+            "content": response_text,
+            "receipt_path": receipt_path,
+        }
+    )
+    
