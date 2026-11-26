@@ -1,6 +1,6 @@
 streamlit==1.59.2
 google-adk[extensions]
-litellm==1.83.7
+litellm>=1.109.0
 python-dotenv>=1.0
 pandas==2.3.3
 fpdf2
