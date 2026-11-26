@@ -7,7 +7,7 @@ from core.receipt import generate_receipt
 def record_dropoff(
     customer_name: str,
     items: List[Dict[str, Any]],
-    amount_paid: Optional[str] = None,
+    amount_paid: Optional[float] = None,
     service_type: Optional[str] = None,
     collection_date: Optional[str] = None,
 ):
@@ -25,8 +25,8 @@ def record_dropoff(
         items: List of items, each a dict with keys "name" (str),
             "qty" (int), and "amount" (number, the price for that
             item line, not per-unit).
-        amount_paid: How much the customer paid at drop-off. If not
-            mentioned, treat as 0 (no payment).
+        amount_paid: How much the customer paid at drop-off.
+            Numeric value. If not mentioned, use 0.
         service_type: e.g. "Wash & Iron", "Wash Only", "Iron Only".
         collection_date: Agreed pick-up date, converted to exact
             YYYY-MM-DD before calling this tool. Omit if not
@@ -46,6 +46,7 @@ def record_dropoff(
     result["receipt_file"] = pdf_path
 
     return result
+    
 
 
 def search_records(
