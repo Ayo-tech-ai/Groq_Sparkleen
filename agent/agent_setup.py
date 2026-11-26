@@ -4,7 +4,7 @@ from google.adk.tools import FunctionTool
 from google.adk.tools.skill_toolset import SkillToolset
 from google.adk.runners import Runner
 from google.adk.sessions import InMemorySessionService
-from google.adk.models.lite_llm import LiteLlm
+from agent.retry_model import RetryingLiteLlm
 
 from agent.tools import (
     record_dropoff,
@@ -63,7 +63,7 @@ record_keeper_toolset = SkillToolset(
 # GPT-OSS 20B through Groq
 # Requires GROQ_API_KEY in the environment.
 
-groq_model = LiteLlm(
+groq_model = RetryingLiteLlm(
     model="groq/openai/gpt-oss-20b",
 )
 
