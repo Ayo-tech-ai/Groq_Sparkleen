@@ -1,5 +1,6 @@
 from datetime import datetime, timezone, timedelta
 from core.database import get_connection
+import re
 
 WAT = timezone(timedelta(hours=1))
 
@@ -95,3 +96,108 @@ def _to_float(value, field_name):
         except ValueError:
             raise ValueError(f"Could not interpret '{value}' as a number for {field_name}.")
     return float(value)
+
+
+def resolve_collection_date(date_phrase: str) -> dict:
+    """
+    Resolve a natural-language collection date using West Africa Time.
+
+    Returns the exact date, weekday, and interpretation.
+    """
+
+    if not date_phrase or not date_phrase.strip():
+        return {
+            "success": False,
+            "message": "No collection date was provided."
+        }
+
+    phrase = date_phrase.strip().lower()
+    today = datetime.now(WAT).date()
+
+    # Handle today's and relative dates.
+    if phrase in ("today",):
+        target_date = today
+
+    elif phrase in ("tomorrow",):
+        target_date = today + timedelta(days=1)
+
+    elif phrase in ("day after tomorrow",):
+        target_date = today + timedelta(days=2)
+
+    else:
+        # Handle expressions such as "in 3 days".
+        days_match = re.fullmatch(r"in\s+(\d+)\s+days?", phrase)
+
+        if days_match:
+            target_date = today + timedelta(
+                days=int(days_match.group(1))
+            )
+
+        else:
+            # Handle explicit ISO dates.
+            try:
+                target_date = datetime.strptime(
+                    phrase, "%Y-%m-%d"
+                ).date()
+
+            except ValueError:
+                # Handle DD/MM/YYYY and DD-MM-YYYY.
+                target_date = None
+
+                for date_format in ("%d/%m/%Y", "%d-%m-%Y"):
+                    try:
+                        target_date = datetime.strptime(
+                            phrase, date_format
+                        ).date()
+                        break
+                    except ValueError:
+                        continue
+
+                if target_date is None:
+                    # Resolve weekday names.
+                    weekdays = {
+                        "monday": 0,
+                        "tuesday": 1,
+                        "wednesday": 2,
+                        "thursday": 3,
+                        "friday": 4,
+                        "saturday": 5,
+                        "sunday": 6,
+                    }
+
+                    weekday_match = re.search(
+                        r"\b(monday|tuesday|wednesday|thursday|"
+                        r"friday|saturday|sunday)\b",
+                        phrase
+                    )
+
+                    if not weekday_match:
+                        return {
+                            "success": False,
+                            "message": (
+                                "I could not resolve that date. "
+                                "Please provide a specific date."
+                            )
+                        }
+
+                    weekday_name = weekday_match.group(1)
+                    target_weekday = weekdays[weekday_name]
+
+                    days_ahead = (
+                        target_weekday - today.weekday()
+                    ) % 7
+
+                    # "Next Sunday" on a Sunday means the following week.
+                    if days_ahead == 0 and "next" in phrase:
+                        days_ahead = 7
+
+                    target_date = today + timedelta(
+                        days=days_ahead
+                    )
+
+    return {
+        "success": True,
+        "date": target_date.isoformat(),
+        "weekday": target_date.strftime("%A"),
+        "original_phrase": date_phrase,
+        }
