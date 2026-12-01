@@ -9,6 +9,7 @@ from core.helpers import resolve_collection_date, today_wat_date
 
 from agent.tools import (
     record_dropoff,
+    propose_dropoff,
     search_records,
     get_receipt_for_invoice,
     get_business_summary,
@@ -44,6 +45,7 @@ update_dropoff_record_tool = FunctionTool(update_dropoff_record)
 record_expense_tool = FunctionTool(record_expense)
 get_expenses_tool = FunctionTool(get_expenses)
 resolve_collection_date_tool = FunctionTool(resolve_collection_date)
+propose_dropoff_tool = FunctionTool(propose_dropoff)
 
 # Bundle skills into a toolset — each skill is loaded on demand.
 record_keeper_toolset = SkillToolset(
@@ -151,6 +153,7 @@ Maintain a professional, efficient tone — accurate above all else.
 
     tools=[
         record_dropoff_tool,
+        propose_dropoff_tool,
         search_records_tool,
         get_receipt_for_invoice_tool,
         get_business_summary_tool,
