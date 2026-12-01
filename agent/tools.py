@@ -47,6 +47,61 @@ def record_dropoff(
 
     return result
     
+def propose_dropoff(
+    customer_name: str,
+    items: List[Dict[str, Any]],
+    amount_paid: Union[float, int, str, None] = None,
+    service_type: Optional[str] = None,
+    collection_date: Optional[str] = None,
+):
+    """
+    Propose a drop-off for the owner to confirm before saving.
+
+    Call this when the owner describes a drop-off. Returns a
+    structured proposal that the app will hold until the owner
+    confirms. The record is NOT saved by this tool — the app saves
+    it when the owner confirms.
+
+    Do NOT show a summary yourself — the app will show it from
+    this tool's return value.
+
+    Args:
+        customer_name: Name of the customer dropping off items.
+        items: List of items, each a dict with keys "name" (str),
+            "qty" (int), and "amount" (number, the price for that
+            item line, not per-unit).
+        amount_paid: How much the customer paid at drop-off. If not
+            mentioned, treat as 0.
+        service_type: e.g. "Wash & Iron", "Wash Only", "Iron Only".
+        collection_date: Agreed pick-up date, converted to exact
+            YYYY-MM-DD before calling this tool. Omit if not
+            discussed.
+    """
+    parsed_paid = _to_float(amount_paid, "amount_paid") or 0
+    total_units = sum(item["qty"] for item in items)
+    total_amount = sum(item["amount"] for item in items)
+    balance = max(total_amount - parsed_paid, 0)
+
+    return {
+        "action": "dropoff",
+        "params": {
+            "customer_name": customer_name,
+            "items": items,
+            "amount_paid": parsed_paid,
+            "service_type": service_type,
+            "collection_date": collection_date,
+        },
+        "preview": {
+            "customer_name": customer_name,
+            "items": items,
+            "total_units": total_units,
+            "total_amount": total_amount,
+            "amount_paid": parsed_paid,
+            "balance": balance,
+            "service_type": service_type,
+            "collection_date": collection_date,
+        },
+    }
 
 
 def search_records(
