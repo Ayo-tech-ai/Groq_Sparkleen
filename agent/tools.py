@@ -1,4 +1,4 @@
-from typing import Optional, List, Dict, Any
+from typing import Optional, List, Dict, Any, Union
 from core.helpers import _to_float
 from core.service import record_service
 from core.receipt import generate_receipt
