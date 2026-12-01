@@ -1,4 +1,3 @@
-
 import streamlit as st
 import pandas as pd
 import asyncio
@@ -8,6 +7,7 @@ from datetime import date
 from core.database import init_db
 from core.service import record_service
 from agent.agent_setup import create_runner
+from agent.tools import record_dropoff as record_dropoff_fn
 
 # ---------------- SETUP ----------------
 
@@ -228,6 +228,35 @@ init_db()
 WEB_USER_ID = "owner"
 WEB_SESSION_ID = "web_owner"
 
+# Confirmation gate — app-level. When the agent proposes a drop-off,
+# the proposal is held in st.session_state until the owner confirms
+# with "yes" / "correct" / etc. The app then calls record_dropoff
+# directly. The agent never sees the confirmation.
+
+CONFIRM_WORDS = {
+    "yes", "y", "correct", "save", "save it",
+    "go ahead", "ok", "confirm", "sure",
+}
+CANCEL_WORDS = {"no", "n", "cancel", "don't save", "discard", "stop"}
+
+
+def _format_dropoff_summary(preview: dict) -> str:
+    """Formats a propose_dropoff preview into a confirmation message."""
+    lines = [f"**Customer:** {preview['customer_name']}"]
+    lines.append("**Items:**")
+    for it in preview["items"]:
+        lines.append(f"  • {it['qty']} × {it['name']} — ₦{it['amount']:,.0f}")
+    lines.append(f"**Total:** ₦{preview['total_amount']:,.0f}")
+    lines.append(f"**Paid:** ₦{preview['amount_paid']:,.0f}")
+    lines.append(f"**Balance:** ₦{preview['balance']:,.0f}")
+    if preview.get("service_type"):
+        lines.append(f"**Service:** {preview['service_type']}")
+    if preview.get("collection_date"):
+        lines.append(f"**Collection:** {preview['collection_date']}")
+    lines.append("")
+    lines.append("Reply **yes** to save or **no** to cancel.")
+    return "\n".join(lines)
+
 
 async def _get_or_create_web_session(session_service):
     try:
@@ -355,6 +384,71 @@ if user_input:
     with st.chat_message("user"):
         st.markdown(user_input)
 
+    # ---------- App-level confirmation gate ----------
+    pending = st.session_state.get("pending_dropoff")
+    if pending:
+        norm = user_input.strip().lower()
+        if norm in CONFIRM_WORDS:
+            p = pending["params"]
+            try:
+                result = record_dropoff_fn(
+                    customer_name=p["customer_name"],
+                    items=p["items"],
+                    amount_paid=p["amount_paid"],
+                    service_type=p["service_type"],
+                    collection_date=p["collection_date"],
+                )
+                response_text = (
+                    f"✅ Drop-off recorded.\n\n"
+                    f"- **Invoice:** {result['invoice_number']}\n"
+                    f"- **Customer:** {result['customer_name']}\n"
+                    f"- **Total billed:** ₦{result['total_amount']:,.0f}\n"
+                    f"- **Amount paid:** ₦{result['amount_paid']:,.0f}\n"
+                    f"- **Balance:** ₦{result['balance']:,.0f}"
+                )
+                if result.get("collection_date"):
+                    response_text += f"\n- **Collection:** {result['collection_date']}"
+                receipt_path = result.get("receipt_file")
+            except Exception as e:
+                response_text = f"⚠️ Save failed: {e}"
+                receipt_path = None
+            del st.session_state.pending_dropoff
+
+            with st.chat_message("assistant"):
+                st.markdown(response_text)
+                if receipt_path and os.path.exists(receipt_path):
+                    with open(receipt_path, "rb") as f:
+                        st.download_button(
+                            "📄 Download Receipt",
+                            f,
+                            file_name=os.path.basename(receipt_path),
+                            mime="application/pdf",
+                            key="confirm_receipt",
+                        )
+            st.session_state.chat_history.append({
+                "role": "assistant",
+                "content": response_text,
+                "receipt_path": receipt_path,
+            })
+            st.stop()
+
+        elif norm in CANCEL_WORDS:
+            del st.session_state.pending_dropoff
+            response_text = "Cancelled. Nothing was saved."
+            with st.chat_message("assistant"):
+                st.markdown(response_text)
+            st.session_state.chat_history.append({
+                "role": "assistant",
+                "content": response_text,
+                "receipt_path": None,
+            })
+            st.stop()
+
+        else:
+            # Unrelated message — discard the proposal and fall through
+            del st.session_state.pending_dropoff
+    # ---------- End gate ----------
+
     async def get_response():
         events = await st.session_state.runner.run_debug(
             user_input,
@@ -375,29 +469,32 @@ if user_input:
 
         receipt_path = None
 
-        # Preserve receipt detection from tool responses.
+        # Detect propose_dropoff proposals AND receipt paths.
         for event in events:
             if event.get_function_responses():
                 for fr in event.get_function_responses():
                     response_data = fr.response
 
-                    if (
-                        isinstance(response_data, dict)
-                        and response_data.get("receipt_file")
-                    ):
-                        receipt_path = response_data["receipt_file"]
+                    if isinstance(response_data, dict):
+                        if response_data.get("action") == "dropoff":
+                            st.session_state.pending_dropoff = response_data
+                        if response_data.get("receipt_file"):
+                            receipt_path = response_data["receipt_file"]
 
-        # Extract only text parts not marked as internal thoughts.
-        if final_event and final_event.content and final_event.content.parts:
+        # If a proposal was captured, show the app-formatted summary
+        # INSTEAD of the agent's own text.
+        if "pending_dropoff" in st.session_state:
+            text = _format_dropoff_summary(
+                st.session_state.pending_dropoff["preview"]
+            )
+        elif final_event and final_event.content and final_event.content.parts:
             visible_parts = [
                 part.text.strip()
                 for part in final_event.content.parts
                 if getattr(part, "text", None)
                 and not getattr(part, "thought", False)
             ]
-
             text = "\n".join(visible_parts).strip()
-
             if not text:
                 text = "No response was generated."
         else:
@@ -448,4 +545,3 @@ if user_input:
             "receipt_path": receipt_path,
         }
     )
-    
