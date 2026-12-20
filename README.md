@@ -201,10 +201,3 @@ easier while keeping important records in a database.
 
 **Built by Ayoola Mujib Ayodele**\
 AI developer and educator
-
-------------------------------------------------------------------------
-
-*Note for maintainers: Keep this README aligned with the code in this
-public demo. If a feature or integration exists only in the private
-production system, describe it as production-only rather than implying
-it is available in this repository.*
